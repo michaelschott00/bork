@@ -1,0 +1,10 @@
+services:
+  agent:
+    build: .
+    volumes:
+      - type: bind
+        source: ${PWD}
+        target: /workdir
+      - type: bind
+        source: ~/.pi
+        target: /home/ubuntu/.pi
