@@ -10,6 +10,8 @@ I review and merge them into main.
 - Keep it simple. No hardening, short-lived credentials or sandboxing for now.
 - No credentials inside the project: never in the repo, where work on the code
   could leak them. This is a precaution, not hardening.
+- Every service is reachable only by me. Nothing is exposed publicly, because
+  that would require hardening: no public load balancers, ingress or webhooks.
 - Runs on AWS EKS, region eu-central-1 (Frankfurt).
 - Should be fairly easy to port to Azure (AKS).
 
@@ -29,7 +31,7 @@ I review and merge them into main.
 
 ## Build order
 1. Cluster.
-2. Forgejo alone, until I can push a repo. Use kubectl port-forward at first.
+2. Forgejo alone, until I can push a repo. Reach it with kubectl port-forward.
 3. Control service with a fake agent that prints hello.
 4. Real agent.
 
@@ -49,7 +51,7 @@ Suggested:
   kube-state-metrics can then give Prometheus both the count of active Jobs and
   what they are for, with no metrics code in the agent. It only exports Job
   labels that are listed in its --metric-labels-allowlist flag.
-- Open Grafana with kubectl port-forward at first, like Forgejo.
+- Open Grafana with kubectl port-forward, like Forgejo.
 
 Open:
 - Is repo and issue number enough for "what", or should it show the issue title
@@ -60,13 +62,15 @@ Open:
 Decided:
 - A Telegram bot alerts me on my phone when an agent comes back with a result
   or needs a decision from me.
+- The bot uses outgoing connections only: long polling (getUpdates) for my
+  replies, not a public webhook. This follows from the private-only rule.
 
 Wanted if possible:
 - Answer the decision from the phone too.
 
 Suggested:
-- Have the bot fetch my replies by long polling (getUpdates), not a webhook.
-  Then nothing in the cluster has to be reachable from the internet.
+- Make alerts readable without links. Forgejo is private, so links to it won't
+  open on my phone.
 - Accept replies only from my own chat ID.
 - Store the bot token as a Kubernetes Secret, never in this public repo.
 
@@ -121,8 +125,10 @@ Not resolved yet:
 - Permissions: the control service may only create Jobs. If it also starts a new
   Job after an answer, that still fits. If it has to look up running Jobs, it
   needs read access too (so does the restart idea under Later).
-- Access: with port-forward only, links in an alert won't open on my phone.
-  That needs the ingress under Later, or alerts that make sense without links.
+- Private-only rule: main.tf sets endpoint_public_access = true, so the cluster's
+  Kubernetes API answers from any address. It still requires AWS credentials.
+  Limiting it to my own IP address (endpoint_public_access_cidrs) would fit the
+  rule, but needs an update whenever my address changes.
 - Destroying the cluster when not in use also stops alerts and deletes the
   dashboard history.
 - Azure: AWS tools in the approval service would have to be redone for AKS.
@@ -140,5 +146,5 @@ Not resolved yet:
 ## Later
 - Usage limits: retrying at once fails again. Have the control service
   periodically find labelled issues with no PR and no running Job, and restart them.
-- Ingress for browser access. The ingress-nginx project has been retired, so
-  pick something else.
+- Ingress for browser access, only if it stays private. The ingress-nginx project
+  has been retired, so pick something else.
