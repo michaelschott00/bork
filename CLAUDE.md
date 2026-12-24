@@ -12,6 +12,9 @@ I review and merge them into main.
   could leak them. This is a precaution, not hardening.
 - Every service is reachable only by me. Nothing is exposed publicly, because
   that would require hardening: no public load balancers, ingress or webhooks.
+  Exception for now: the cluster's Kubernetes API answers from any address
+  (endpoint_public_access in main.tf). It still requires a sign-in. I chose not
+  to limit it to my IP address, because I'm not sure that address is static.
 - Runs on AWS EKS, region eu-central-1 (Frankfurt).
 - Should be fairly easy to port to Azure (AKS).
 
@@ -37,6 +40,7 @@ I review and merge them into main.
 
 Down the road, after step 4 (order between them not decided): dashboard,
 Telegram alerts and decisions, and the approval service. See Planned features.
+Private access through NetBird only needs step 2; when to add it is open.
 
 ## Planned features
 Not started. Only the points under "Decided" are settled.
@@ -70,7 +74,7 @@ Wanted if possible:
 
 Suggested:
 - Make alerts readable without links. Forgejo is private, so links to it won't
-  open on my phone.
+  open on my phone until NetBird is set up (see Private access).
 - Accept replies only from my own chat ID.
 - Store the bot token as a Kubernetes Secret, never in this public repo.
 
@@ -80,6 +84,31 @@ Open:
   question on the issue and exits, and my answer starts a new Job.
 - Does the bot live in the control service or in its own Deployment?
 - Can I merge from the phone, or only answer questions?
+
+### Private access from my phone (NetBird)
+Decided:
+- Use NetBird, a private mesh VPN I already have an account for, so Forgejo
+  links open on my phone without anything being public.
+
+Suggested:
+- Use NetBird's Kubernetes operator. It runs a routing peer in the cluster and
+  gives each service I pick a private DNS name. Services stay ClusterIP. Since it
+  is configured by manifests, it comes back with a rebuilt cluster. It installs
+  with Helm, so this could be the first use of Helm.
+- Simpler alternative: a plain Deployment of the NetBird client, enrolled with a
+  setup key. The routes and DNS are then set up by hand in NetBird.
+- Allow only my own devices, and only the services I need. NetBird denies access
+  until a policy allows it.
+- The operator's access token and any setup key are credentials: keep them in a
+  Kubernetes Secret, never in this public repo.
+- Set Forgejo's ROOT_URL to the private name, or its links will point elsewhere.
+- Later option: the operator can also proxy the Kubernetes API over NetBird. The
+  public API address could then be closed, which would end the exception under
+  Scope. Keep a way back in, because the proxy runs inside the cluster.
+
+Open:
+- Do the private DNS names work on my phone? NetBird's docs are unclear on this
+  for mobile, and say Android's Private DNS setting must be off. Test it first.
 
 ### Approval service (credential broker)
 Decided:
@@ -122,13 +151,10 @@ Not resolved yet:
 - Cluster size: main.tf has two t3.medium nodes (4 GiB memory and, by default,
   at most 17 pods each). Prometheus and Grafana share that with Forgejo and the
   agents, so it may need bigger or more nodes, which raises the monthly cost.
+  The NetBird pods add a little to this.
 - Permissions: the control service may only create Jobs. If it also starts a new
   Job after an answer, that still fits. If it has to look up running Jobs, it
   needs read access too (so does the restart idea under Later).
-- Private-only rule: main.tf sets endpoint_public_access = true, so the cluster's
-  Kubernetes API answers from any address. It still requires AWS credentials.
-  Limiting it to my own IP address (endpoint_public_access_cidrs) would fit the
-  rule, but needs an update whenever my address changes.
 - Destroying the cluster when not in use also stops alerts and deletes the
   dashboard history.
 - Azure: AWS tools in the approval service would have to be redone for AKS.
