@@ -1,0 +1,15 @@
+# Terraform: state can contain secrets, never commit it
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+crash.log
+crash.*.log
+
+# Local secrets and credentials
+.env
+.env.*
+*.pem
+*.key
+kubeconfig*
