@@ -36,19 +36,26 @@ Run these from the top folder of this repository. You need `docker`, and
    kubectl apply -f k8s/forgejo.yaml
    ```
 
-2. Create a private image registry in AWS (ECR), once:
+2. Create the private image repository in AWS (ECR) with Terraform. Run Terraform
+   in the folder that holds `terraform.tfstate`, not in a fresh clone, which
+   would try to create the whole cluster again. If that is another folder, copy
+   the new file there first:
 
    ```sh
-   aws ecr create-repository --region eu-central-1 --repository-name control-service
+   TF=~/Projects/k8s-factory
+   cp terraform/ecr.tf $TF/
+   terraform -chdir=$TF apply
    ```
 
-3. Build the image and push it. The cluster's machines may pull from this
-   registry without further setup:
+   Before you type `yes`, check that it says `Plan: 1 to add, 0 to change, 0 to
+   destroy`. If it says anything else, type `no`.
+
+3. Build the image and push it, in the same terminal:
 
    ```sh
-   REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.eu-central-1.amazonaws.com
-   IMAGE=$REGISTRY/control-service:$(git rev-parse --short HEAD)
-   aws ecr get-login-password --region eu-central-1 | sudo docker login --username AWS --password-stdin $REGISTRY
+   REPOSITORY=$(terraform -chdir=$TF output -raw control_service_repository)
+   IMAGE=$REPOSITORY:$(git rev-parse --short HEAD)
+   aws ecr get-login-password --region eu-central-1 | sudo docker login --username AWS --password-stdin ${REPOSITORY%%/*}
    sudo docker build -t $IMAGE control-service
    sudo docker push $IMAGE
    ```
@@ -93,8 +100,4 @@ If no Job shows up, the webhook's page in Forgejo lists each delivery and the
 answer it got, and `kubectl -n factory logs deploy/control-service` shows the
 requests that arrived.
 
-`terraform destroy` does not remove the image registry. To delete it:
-
-```sh
-aws ecr delete-repository --region eu-central-1 --repository-name control-service --force
-```
+`terraform destroy` also deletes the image repository and the images in it.
