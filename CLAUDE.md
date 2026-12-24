@@ -20,7 +20,7 @@ I review and merge them into main.
 
 ## Design
 - Forgejo: Git front end, with a persistent volume.
-- Control service: small web app (language not chosen). Receives the Forgejo
+- Control service: small web app in Python (Flask). Receives the Forgejo
   webhook for the "agent" label, checks a shared secret, creates a Kubernetes Job.
   Its service account may only create Jobs.
 - Agent: container running Claude Code headless with my subscription. Gets repo
@@ -162,6 +162,8 @@ Not resolved yet:
 ## Status
 - terraform/main.tf is written but has NOT been validated, planned or applied.
 - Next: terraform init and plan, then apply, then the Forgejo manifests.
+- The control service with the fake agent is written (control-service/, k8s/)
+  but not deployed. Steps are in control-service/README.md.
 
 ## Gotchas
 - Forgejo's volume needs the EBS CSI driver and a default StorageClass

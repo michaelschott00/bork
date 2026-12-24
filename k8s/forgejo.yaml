@@ -75,6 +75,10 @@ spec:
               value: "true"
             - name: FORGEJO__repository__DEFAULT_BRANCH
               value: main
+            # Lets webhooks call the control service. By default Forgejo
+            # refuses addresses inside the cluster.
+            - name: FORGEJO__webhook__ALLOWED_HOST_LIST
+              value: private
           volumeMounts:
             - name: data
               mountPath: /var/lib/gitea
