@@ -40,7 +40,7 @@ I review and merge them into main.
 
 Down the road, after step 4 (order between them not decided): dashboard,
 Telegram alerts and decisions, and the approval service. See Planned features.
-Private access through NetBird only needs step 2; when to add it is open.
+Private access through NetBird also comes later, not before step 3 is done.
 
 ## Planned features
 Not started. Only the points under "Decided" are settled.
