@@ -31,8 +31,8 @@ I review and merge them into main.
 3. Control service with a fake agent that prints hello.
 4. Real agent.
 
-Down the road, after step 4 (order between them not decided): dashboard, and
-Telegram alerts and decisions. See Planned features.
+Down the road, after step 4 (order between them not decided): dashboard,
+Telegram alerts and decisions, and the approval service. See Planned features.
 
 ## Planned features
 Not started. Only the points under "Decided" are settled.
@@ -75,6 +75,41 @@ Open:
 - Does the bot live in the control service or in its own Deployment?
 - Can I merge from the phone, or only answer questions?
 
+### Approval service (credential broker)
+Decided:
+- Agents don't hold credentials for things like AWS or servers. They ask this
+  service to act for them.
+- The service asks me first and acts only if I approve.
+- The service makes the call itself. It does not hand out temporary credentials.
+
+Preferred direction, not final:
+- Make it an MCP server, with one tool for each kind of action that needs
+  authorization. That means many tools, but the list defines precisely what an
+  agent may do.
+
+Suggested:
+- Start with AWS and Terraform only.
+- Ask for approval through the Telegram bot. Answering from the phone is then
+  required, not just wanted.
+- Keep the tools few and task-sized. Don't mirror the AWS API.
+- Let harmless read-only tools run without approval.
+- Terraform: I approve one saved plan, and the service applies exactly that plan.
+  An apply tool that takes any configuration would undo the precise limits.
+- Don't count terraform plan as harmless. It runs providers and external data
+  sources from the configuration, using the service's credentials.
+- Run it in its own pod, not as a sidecar, and give agents no other route to
+  credentials (such as the node's AWS role). The tool list only limits agents if
+  it is the only way through.
+
+Open:
+- Does "no credentials" cover the two the agent has in the current design? It
+  needs the Claude token to run at all, and Forgejo access to push and open PRs.
+  Are these exceptions, or should they go through the service too?
+- What happens while a tool call waits for my approval, possibly for hours? Same
+  choice as "How does an agent ask?" above.
+- Which actions count as harmless?
+- What may the service's own AWS role do? It limits the damage if a tool is wrong.
+
 ### Conflicts with the rest of these notes
 Not resolved yet:
 - Cluster size: main.tf has two t3.medium nodes (4 GiB memory and, by default,
@@ -87,6 +122,9 @@ Not resolved yet:
   That needs the ingress under Later, or alerts that make sense without links.
 - Destroying the cluster when not in use also stops alerts and deletes the
   dashboard history.
+- Scope says no hardening for now. The approval service is hardening, so either
+  it is an exception or that rule ends when it gets built.
+- Azure: AWS tools in the approval service would have to be redone for AKS.
 
 ## Status
 - terraform/main.tf is written but has NOT been validated, planned or applied.
