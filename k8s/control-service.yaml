@@ -1,0 +1,110 @@
+# Control service: receives the Forgejo webhook and starts agent Jobs.
+# The agent Jobs run in the same namespace.
+#
+# This file holds no credentials. The Secret "control-service" is created by
+# hand, once per cluster, before applying this file:
+#
+#   kubectl create namespace factory
+#   kubectl -n factory create secret generic control-service \
+#     --from-literal=webhook-secret="$(openssl rand -hex 32)"
+#
+# CONTROL_SERVICE_IMAGE below is a placeholder, because the real address holds
+# the AWS account number. Fill it in while applying:
+#
+#   sed "s|CONTROL_SERVICE_IMAGE|$IMAGE|" k8s/control-service.yaml | kubectl apply -f -
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: factory
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: control-service
+  namespace: factory
+---
+# The only thing the control service may do in Kubernetes: create Jobs here.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: create-jobs
+  namespace: factory
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: control-service-create-jobs
+  namespace: factory
+subjects:
+  - kind: ServiceAccount
+    name: control-service
+    namespace: factory
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: create-jobs
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: control-service
+  namespace: factory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: control-service
+  template:
+    metadata:
+      labels:
+        app: control-service
+    spec:
+      serviceAccountName: control-service
+      containers:
+        - name: control-service
+          image: CONTROL_SERVICE_IMAGE
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: control-service
+                  key: webhook-secret
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # The fake agent only needs a shell. The real agent gets its own image.
+            - name: AGENT_IMAGE
+              value: public.ecr.aws/docker/library/busybox:1.37
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+---
+# ClusterIP (the default): reachable only from inside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: control-service
+  namespace: factory
+spec:
+  selector:
+    app: control-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
