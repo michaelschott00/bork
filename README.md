@@ -1,4 +1,4 @@
-# bork
+# k8s-factory
 
 A simple software factory on Kubernetes, built to learn Kubernetes and AWS.
 Labelled issues in Forgejo trigger agents, agents open pull requests, and a
