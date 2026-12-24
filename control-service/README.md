@@ -27,11 +27,13 @@ python3 -m venv .venv
 Run these from the top folder of this repository. You need `docker`, and
 `kubectl` and `aws` signed in.
 
-1. Let Forgejo call addresses inside the cluster. By default it refuses. This
-   restarts Forgejo, so start the port-forward again afterwards:
+1. Apply the Forgejo manifest again if your Forgejo was started before it had
+   the `ALLOWED_HOST_LIST` setting. Without it, Forgejo refuses to call the
+   control service. This restarts Forgejo, so start the port-forward again
+   afterwards:
 
    ```sh
-   kubectl -n forgejo set env deploy/forgejo FORGEJO__webhook__ALLOWED_HOST_LIST=private
+   kubectl apply -f k8s/forgejo.yaml
    ```
 
 2. Create a private image registry in AWS (ECR), once:

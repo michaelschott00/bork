@@ -10,6 +10,7 @@ The goal, design, build order and current status are in [CLAUDE.md](CLAUDE.md).
 
 - `terraform/`: the AWS network and EKS cluster
 - `k8s/`: Kubernetes manifests, starting with Forgejo
+- `control-service/`: the web app that starts an agent for a labelled issue
 
 ## Cluster
 
