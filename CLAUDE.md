@@ -8,6 +8,8 @@ I review and merge them into main.
 ## Scope
 - Single user (me). Not for production.
 - Keep it simple. No hardening, short-lived credentials or sandboxing for now.
+- No credentials inside the project: never in the repo, where work on the code
+  could leak them. This is a precaution, not hardening.
 - Runs on AWS EKS, region eu-central-1 (Frankfurt).
 - Should be fairly easy to port to Azure (AKS).
 
@@ -81,6 +83,10 @@ Decided:
   service to act for them.
 - The service asks me first and acts only if I approve.
 - The service makes the call itself. It does not hand out temporary credentials.
+- Exceptions for now: the agent keeps its Claude token and its Forgejo access.
+  Neither goes through this service.
+- The service is a precaution against leaked credentials, not hardening, so the
+  no-hardening rule under Scope stays.
 
 Preferred direction, not final:
 - Make it an MCP server, with one tool for each kind of action that needs
@@ -102,9 +108,6 @@ Suggested:
   it is the only way through.
 
 Open:
-- Does "no credentials" cover the two the agent has in the current design? It
-  needs the Claude token to run at all, and Forgejo access to push and open PRs.
-  Are these exceptions, or should they go through the service too?
 - What happens while a tool call waits for my approval, possibly for hours? Same
   choice as "How does an agent ask?" above.
 - Which actions count as harmless?
@@ -122,8 +125,6 @@ Not resolved yet:
   That needs the ingress under Later, or alerts that make sense without links.
 - Destroying the cluster when not in use also stops alerts and deletes the
   dashboard history.
-- Scope says no hardening for now. The approval service is hardening, so either
-  it is an exception or that rule ends when it gets built.
 - Azure: AWS tools in the approval service would have to be redone for AKS.
 
 ## Status
