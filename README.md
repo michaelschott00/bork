@@ -9,11 +9,12 @@ The goal, design, build order and current status are in [CLAUDE.md](CLAUDE.md).
 ## Layout
 
 - `terraform/`: the AWS network and EKS cluster
+- `k8s/`: Kubernetes manifests, starting with Forgejo
 
 ## Cluster
 
-Not validated or applied yet. Applying creates AWS resources that cost money,
-roughly 150 USD per month if left running.
+Applying creates AWS resources that cost roughly 7 to 8 USD per day while they
+run.
 
 ```sh
 cd terraform
@@ -22,5 +23,26 @@ terraform plan
 terraform apply
 ```
 
-`terraform apply` prints the command that sets up `kubectl`. Before running
-`terraform destroy`, delete volume claims and any load balancers.
+`terraform apply` prints the command that sets up `kubectl`. It also writes
+`terraform.tfstate`, which is needed to change or remove the cluster. Keep that
+file, and never commit it. Always run Terraform in the folder that holds it.
+
+Before running `terraform destroy`, delete volume claims and any load
+balancers.
+
+## Forgejo
+
+Create the namespace and its secret once per cluster, then apply the manifest:
+
+```sh
+kubectl create namespace forgejo
+kubectl -n forgejo create secret generic forgejo \
+  --from-literal=secret-key="$(openssl rand -hex 32)"
+kubectl apply -f k8s/forgejo.yaml
+```
+
+Forgejo is not exposed publicly. To open it at http://localhost:3000, run:
+
+```sh
+kubectl -n forgejo port-forward svc/forgejo 3000:3000
+```

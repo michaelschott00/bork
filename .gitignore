@@ -1,15 +1,16 @@
-# Terraform: state can contain secrets, never commit it
+# Terraform: the state can contain sensitive values and must never be committed
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
 *.tfvars
-crash.log
-crash.*.log
+crash*.log
 
-# Local secrets and credentials
+# Credentials
 .env
 .env.*
 *.pem
 *.key
 kubeconfig*
+*secret*.yaml
+*secret*.yml
