@@ -1,0 +1,108 @@
+# Forgejo: Git front end with a persistent disk.
+#
+# This file holds no credentials. The Secret "forgejo" is created by hand,
+# once per cluster, before applying this file:
+#
+#   kubectl create namespace forgejo
+#   kubectl -n forgejo create secret generic forgejo \
+#     --from-literal=secret-key="$(openssl rand -hex 32)"
+#
+# Reach it from your machine at http://localhost:3000 with:
+#
+#   kubectl -n forgejo port-forward svc/forgejo 3000:3000
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: forgejo
+---
+# No storageClassName, so the cluster's default StorageClass (EBS) is used.
+# Deleting this claim deletes the disk and everything in Forgejo.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: forgejo-data
+  namespace: forgejo
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  replicas: 1
+  # The disk can only be attached to one machine at a time, so stop the old
+  # pod before starting a new one.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: forgejo
+  template:
+    metadata:
+      labels:
+        app: forgejo
+    spec:
+      # Makes the disk writable for the image's non-root user.
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: forgejo
+          image: codeberg.org/forgejo/forgejo:15.0.15-rootless
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            # Skip the web installer; everything is configured here.
+            - name: FORGEJO__security__INSTALL_LOCK
+              value: "true"
+            - name: FORGEJO__security__SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo
+                  key: secret-key
+            - name: FORGEJO__database__DB_TYPE
+              value: sqlite3
+            - name: FORGEJO__server__ROOT_URL
+              value: http://localhost:3000/
+            - name: FORGEJO__server__DISABLE_SSH
+              value: "true"
+            - name: FORGEJO__service__DISABLE_REGISTRATION
+              value: "true"
+            - name: FORGEJO__repository__DEFAULT_BRANCH
+              value: main
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/gitea
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: forgejo-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  selector:
+    app: forgejo
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
